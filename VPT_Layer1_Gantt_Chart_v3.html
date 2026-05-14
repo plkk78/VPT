@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VPT Layer 1 — Gantt Chart with progress tracker (v3)</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fafaf8;
+    --bg2: #f1efe8;
+    --bg3: #e6e4dc;
+    --text1: #2c2c2a;
+    --text2: #5f5e5a;
+    --text3: #888780;
+    --border: rgba(0,0,0,0.1);
+    --purple: #7F77DD;
+    --purple-light: #EEEDFE;
+    --purple-text: #26215C;
+    --amber: #EF9F27;
+    --amber-light: #FAEEDA;
+    --amber-text: #412402;
+    --green: #1D9E75;
+    --green-light: #E1F5EE;
+    --green-text: #04342C;
+    --blue: #378ADD;
+    --blue-light: #E6F1FB;
+    --blue-text: #042C53;
+    --red: #E24B4A;
+    --red-light: #FCEBEB;
+    --red-text: #501313;
+    --teal: #2BA89A;
+    --teal-light: #DDF2EF;
+    --teal-text: #053934;
+    --warn-bg: #FAEEDA;
+    --warn-border: #EF9F27;
+    --warn-text: #854F0B;
+    --holiday-red: rgba(226,75,74,0.25);
+    --tutor-glow: rgba(226,75,74,0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a18;
+      --bg2: #2c2c2a;
+      --bg3: #3d3d3a;
+      --text1: #e8e6de;
+      --text2: #b4b2a9;
+      --text3: #888780;
+      --border: rgba(255,255,255,0.1);
+      --purple: #AFA9EC;
+      --purple-light: rgba(127,119,221,0.15);
+      --purple-text: #EEEDFE;
+      --amber: #FAC775;
+      --amber-light: rgba(239,159,39,0.15);
+      --amber-text: #FAEEDA;
+      --green: #5DCAA5;
+      --green-light: rgba(29,158,117,0.15);
+      --green-text: #E1F5EE;
+      --blue: #85B7EB;
+      --blue-light: rgba(55,138,221,0.15);
+      --blue-text: #E6F1FB;
+      --red: #F09595;
+      --red-light: rgba(226,75,74,0.15);
+      --red-text: #FCEBEB;
+      --teal: #6FD4C7;
+      --teal-light: rgba(43,168,154,0.15);
+      --teal-text: #DDF2EF;
+      --warn-bg: rgba(186,117,23,0.2);
+      --warn-border: #BA7517;
+      --warn-text: #FAC775;
+      --holiday-red: rgba(240,149,149,0.2);
+      --tutor-glow: rgba(240,149,149,0.08);
+    }
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text1);
+    padding: 32px 28px;
+    min-height: 100vh;
+  }
+  .page-title { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .page-subtitle { font-size: 13px; color: var(--text3); margin-bottom: 6px; }
+  .version-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--amber-text);
+    background: var(--amber-light);
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-bottom: 18px;
+    letter-spacing: 0.3px;
+  }
+
+  /* Tracker panel */
+  .tracker-section {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 18px 14px;
+    margin-bottom: 18px;
+  }
+  .tracker-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .tracker-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text1);
+  }
+  .tracker-meta {
+    font-size: 11px;
+    color: var(--text3);
+  }
+  .tracker-meta .status-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  .tracker-meta .status-dot.syncing { background: var(--amber); }
+  .tracker-meta .status-dot.error { background: var(--red); }
+  .tracker-sub {
+    font-size: 12px;
+    color: var(--text3);
+    margin-bottom: 14px;
+    line-height: 1.5;
+  }
+  .tracker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+  }
+  .tracker-card {
+    background: var(--bg2);
+    border-radius: 10px;
+    padding: 12px 14px;
+    border-left: 3px solid var(--border);
+    transition: border-color 0.2s;
+  }
+  .tracker-card.risk-ok { border-left-color: var(--green); }
+  .tracker-card.risk-warn { border-left-color: var(--amber); }
+  .tracker-card.risk-bad { border-left-color: var(--red); }
+  .tc-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text1);
+    margin-bottom: 2px;
+  }
+  .tc-status {
+    font-size: 10px;
+    color: var(--text3);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .tc-status.ok { color: var(--green); }
+  .tc-status.warn { color: var(--amber); }
+  .tc-status.bad { color: var(--red); }
+  .tc-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 11px;
+  }
+  .tc-row:last-child { margin-bottom: 0; }
+  .tc-label {
+    width: 78px;
+    color: var(--text2);
+    flex-shrink: 0;
+  }
+  .tc-input {
+    width: 50px;
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: 4px;
+    padding: 3px 6px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 11px;
+    color: var(--text1);
+    text-align: right;
+  }
+  .tc-input:focus {
+    outline: none;
+    border-color: var(--blue);
+  }
+  .tc-input::-webkit-inner-spin-button { opacity: 1; }
+  .tc-of {
+    font-size: 11px;
+    color: var(--text3);
+  }
+  .tc-bar {
+    flex: 1;
+    height: 5px;
+    background: var(--bg3);
+    border-radius: 3px;
+    overflow: hidden;
+    min-width: 30px;
+  }
+  .tc-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.3s ease, background 0.3s;
+  }
+  .tc-bar-fill.img { background: var(--purple); }
+  .tc-bar-fill.tag { background: var(--amber); }
+  .tc-bar-fill.cnv { background: var(--green); }
+  .tc-bar-fill.risk-bad { background: var(--red); }
+  .tc-pct {
+    font-size: 10px;
+    color: var(--text3);
+    width: 32px;
+    text-align: right;
+  }
+
+  .summary-banner {
+    background: var(--amber-light);
+    border-left: 3px solid var(--amber);
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 18px;
+    font-size: 12px;
+    color: var(--amber-text);
+    line-height: 1.55;
+  }
+  .summary-banner strong { color: var(--amber-text); font-weight: 600; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .legend-tutor {
+    width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0;
+    border: 1.5px dashed var(--red); background: var(--tutor-glow);
+  }
+  .legend-row2 {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 18px;
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  .gantt-wrapper {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 16px 16px;
+    overflow-x: auto;
+  }
+  .gantt-inner { min-width: 780px; position: relative; }
+  .gantt-header-row {
+    display: flex;
+    align-items: flex-end;
+    height: 36px;
+    margin-bottom: 6px;
+  }
+  .gantt-label-col { width: 175px; flex-shrink: 0; }
+  .gantt-track-col { flex: 1; position: relative; height: 100%; }
+  .wk-label {
+    position: absolute;
+    font-size: 10px;
+    color: var(--text3);
+    bottom: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .today-mark {
+    position: absolute; top: 0; bottom: 0;
+    width: 1.5px;
+    background: var(--blue);
+    opacity: 0.6;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .today-label {
+    position: absolute;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--blue);
+    top: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .mod-header {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 14px 0 5px;
+    border-bottom: 0.5px solid var(--border);
+    margin-bottom: 3px;
+  }
+  .mod-header:first-of-type { padding-top: 4px; }
+  .mod-name { font-size: 13px; font-weight: 500; color: var(--text1); }
+  .mod-note { font-size: 11px; color: var(--text3); font-weight: 400; }
+  .mod-risk-tag {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 4px;
+    letter-spacing: 0.2px;
+    margin-left: auto;
+  }
+  .tag-high { background: var(--red-light); color: var(--red); }
+  .tag-med { background: var(--amber-light); color: var(--amber); }
+  .tag-low { background: var(--green-light); color: var(--green); }
+
+  .gantt-row { display: flex; align-items: center; height: 30px; }
+  .row-label {
+    width: 175px;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--text2);
+    text-align: right;
+    padding-right: 12px;
+    white-space: nowrap;
+  }
+  .row-track { flex: 1; position: relative; height: 22px; }
+  .bar {
+    position: absolute;
+    height: 20px;
+    border-radius: 5px;
+    top: 1px;
+    display: flex;
+    align-items: center;
+    padding: 0 6px;
+    font-size: 10px;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: opacity 0.15s, box-shadow 0.2s, border 0.2s;
+    cursor: default;
+  }
+  .bar:hover { opacity: 1 !important; }
+  .bar.tutor-critical {
+    border: 1.5px dashed var(--red);
+    box-shadow: 0 0 0 2px var(--tutor-glow);
+  }
+  .bar.at-risk {
+    box-shadow: 0 0 0 2px var(--red), 0 0 8px rgba(226,75,74,0.4);
+    border: 1.5px solid var(--red);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 2px var(--red), 0 0 8px rgba(226,75,74,0.4); }
+    50% { box-shadow: 0 0 0 2px var(--red), 0 0 14px rgba(226,75,74,0.7); }
+  }
+  .bar-progress-overlay {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: rgba(255,255,255,0.32);
+    border-right: 1px solid rgba(0,0,0,0.18);
+    pointer-events: none;
+    border-radius: 5px 0 0 5px;
+  }
+  @media (prefers-color-scheme: dark) {
+    .bar-progress-overlay {
+      background: rgba(255,255,255,0.18);
+      border-right-color: rgba(255,255,255,0.25);
+    }
+  }
+  .gridline {
+    position: absolute; top: 0; bottom: 0;
+    width: 0.5px; background: var(--border); pointer-events: none;
+  }
+  .holiday-mark {
+    position: absolute; top: 0; bottom: 0;
+    width: 0.5px; background: var(--holiday-red); pointer-events: none;
+  }
+  .deadline-mark {
+    position: absolute; top: 0; bottom: 0;
+    width: 1.5px; background: var(--red); opacity: 0.75; pointer-events: none;
+  }
+  .staff-start-mark {
+    position: absolute; top: 0; bottom: 0;
+    width: 1.5px;
+    background: var(--teal);
+    opacity: 0.7;
+    pointer-events: none;
+  }
+  .staff-start-label {
+    position: absolute;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--teal);
+    top: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .deadline-label {
+    position: absolute; font-size: 10px; font-weight: 500;
+    color: var(--red); bottom: 0; transform: translateX(-50%); white-space: nowrap;
+  }
+  .tooltip {
+    position: fixed;
+    background: var(--bg2);
+    border: 0.5px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--text1);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.12s;
+    z-index: 10;
+    line-height: 1.5;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    max-width: 280px;
+  }
+  .tip-risk { font-size: 10px; color: var(--red); font-weight: 500; margin-top: 3px; }
+  .tip-progress { font-size: 10px; color: var(--text2); margin-top: 3px; }
+  .assumptions {
+    margin-top: 20px;
+    font-size: 12px;
+    color: var(--text3);
+    line-height: 1.7;
+    border-top: 0.5px solid var(--border);
+    padding-top: 14px;
+  }
+  .reset-btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 11px;
+    color: var(--text3);
+    background: transparent;
+    border: 0.5px solid var(--border);
+    border-radius: 4px;
+    padding: 3px 10px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .reset-btn:hover {
+    color: var(--text1);
+    border-color: var(--text2);
+  }
+</style>
+</head>
+<body>
+
+<div class="page-title">VPT Layer 1 — production Gantt chart with progress tracker</div>
+<div class="page-subtitle">5 modules &times; 100 images &bull; 20 May – 15 June 2026 &bull; ~19 working days</div>
+<span class="version-tag">v3 · updated 14 May 2026 · live progress tracking</span>
+
+<!-- TRACKER PANEL -->
+<div class="tracker-section">
+  <div class="tracker-header">
+    <div>
+      <div class="tracker-title">Live progress tracker</div>
+    </div>
+    <div class="tracker-meta">
+      <span class="status-dot" id="sync-dot"></span>
+      <span id="sync-status">Shared storage · loading…</span>
+      &nbsp;·&nbsp;
+      <button class="reset-btn" id="reset-btn">Reset all</button>
+    </div>
+  </div>
+  <div class="tracker-sub">
+    Enter the number of <strong>images curated</strong>, <strong>answers tagged</strong>, and <strong>questions populated in Canvas</strong> for each module out of 100. Values are shared across everyone viewing this tracker. Phases below fall behind expected pace will be flagged red on the Gantt.
+  </div>
+  <div class="tracker-grid" id="tracker-grid"></div>
+</div>
+
+<div class="summary-banner">
+  <strong>Schedule change (v2):</strong> Two contingency staff start <strong>20 May 2026</strong>. Days 1–5 (20–26 May) reserved for AI image generation (frontal + profile), fixing flagged item-bank errors raised by Dr Florence, and creating per-criterion sub-banks. Canvas population begins <strong>27 May</strong>. Corrections buffer compressed to ~2 working days — rolling QA from Module 1 onwards is essential.
+</div>
+
+<div class="legend">
+  <span class="legend-item"><span class="legend-dot" style="background:var(--teal);"></span>Staff prep</span>
+  <span class="legend-item"><span class="legend-dot" style="background:var(--purple);"></span>Image curation</span>
+  <span class="legend-item"><span class="legend-dot" style="background:var(--amber);"></span>Answer tagging</span>
+  <span class="legend-item"><span class="legend-dot" style="background:var(--green);"></span>Canvas population</span>
+  <span class="legend-item"><span class="legend-dot" style="background:var(--blue);"></span>QA review</span>
+</div>
+<div class="legend-row2">
+  <span class="legend-item"><span class="legend-tutor"></span>Tutor-dependent (critical)</span>
+  <span class="legend-item" style="color:var(--red);"><strong>●</strong>&nbsp;Pulsing red border = behind expected pace</span>
+  <span class="legend-item"><span class="legend-dot" style="background:var(--blue); opacity:0.7;"></span>Today</span>
+  &nbsp;·&nbsp; Hover bars for details
+</div>
+
+<div class="gantt-wrapper">
+  <div class="gantt-inner" id="gantt"></div>
+</div>
+
+<div class="assumptions">
+  <strong style="color:var(--text2);">Assumptions &amp; dependencies</strong><br>
+  2 contingency staff &times; 8 hrs/day &times; 5 days/week &bull; ~20 min per Canvas question &bull; 100 images per module<br>
+  Public holiday excluded: 8 Jun (Hari Raya Haji observed)<br>
+  <strong>Days 1–5 (20–26 May):</strong> AI image generation for frontal/profile, item-bank fixes, and per-criterion sub-bank creation<br>
+  <strong>Days 6–19 (27 May – 12 Jun):</strong> Canvas population, sequencing frontal &rarr; profile &rarr; intra-oral &rarr; LC &rarr; OPG<br>
+  <strong style="color:var(--red);">Critical path:</strong> Staff prep &rarr; Canvas population &rarr; final QA on OPG &rarr; corrections (13–15 Jun). Buffer ~2 working days.<br>
+  <strong>At-risk logic:</strong> Each phase has expected progress = (days elapsed since phase start) / (phase duration in days) × 100. A phase is flagged red if actual progress &lt; expected − 15%, OR if a phase has passed its end date and is still incomplete.
+</div>
+
+<div class="tooltip" id="tip"></div>
+
+<script>
+(function(){
+  // ============================================================
+  // CONFIG
+  // ============================================================
+  var S = new Date(2026,4,18);   // Mon 18 May chart start
+  var E = new Date(2026,5,15);   // Mon 15 Jun deadline
+  var T = Math.ceil((E-S)/864e5)+1;
+  var hols = [[2026,5,8,'Hari Raya Haji (observed)']];
+  var DL = new Date(2026,5,15);
+  var STAFF_START = new Date(2026,4,20);
+  var TODAY = new Date(2026,4,14); // 14 May 2026 — current date
+  var mn = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  function off(d){ return Math.round(((typeof d==='string'?new Date(d):d)-S)/864e5); }
+  function pct(o){ return o/T*100; }
+  function fmt(d){ var dt=typeof d==='string'?new Date(d):d; return dt.getDate()+' '+mn[dt.getMonth()]; }
+  function daysBetween(a,b){ return Math.round((b-a)/864e5); }
+
+  // Module definitions with phase IDs for progress lookup
+  var modules = [
+    {
+      id:'frontal', name:'Extra-oral frontal', note:'AI-generated (Paul + staff)', risk:'low',
+      phases:[
+        {l:'Images',type:'img',s:'2026-05-20',e:'2026-05-26',c:'var(--purple)',tc:'var(--purple-text)',tutor:false,
+          tutorNote:'Image generation during staff prep phase'},
+        {l:'Tagging',type:'tag',s:'2026-05-22',e:'2026-05-28',c:'var(--amber)',tc:'var(--amber-text)',tutor:true,
+          tutorNote:'Tutors must complete tagging by 28 May or Canvas population is blocked'},
+        {l:'Canvas',type:'cnv',s:'2026-05-27',e:'2026-05-29',c:'var(--green)',tc:'var(--green-text)',tutor:false},
+        {l:'QA',type:null,s:'2026-05-29',e:'2026-06-03',c:'var(--blue)',tc:'var(--blue-text)',tutor:true,
+          tutorNote:'Tutor QA — runs in parallel'}
+      ]
+    },
+    {
+      id:'profile', name:'Extra-oral profile', note:'AI-generated (Paul + staff)', risk:'low',
+      phases:[
+        {l:'Images',type:'img',s:'2026-05-20',e:'2026-05-26',c:'var(--purple)',tc:'var(--purple-text)',tutor:false,
+          tutorNote:'Image generation during staff prep phase'},
+        {l:'Tagging',type:'tag',s:'2026-05-25',e:'2026-06-01',c:'var(--amber)',tc:'var(--amber-text)',tutor:true,
+          tutorNote:'Tutors must complete tagging by 1 Jun or Canvas population is blocked'},
+        {l:'Canvas',type:'cnv',s:'2026-05-29',e:'2026-06-02',c:'var(--green)',tc:'var(--green-text)',tutor:false},
+        {l:'QA',type:null,s:'2026-06-02',e:'2026-06-05',c:'var(--blue)',tc:'var(--blue-text)',tutor:true,
+          tutorNote:'Tutor QA — runs in parallel'}
+      ]
+    },
+    {
+      id:'intraoral', name:'Intra-oral', note:'Clinical photos (tutors)', risk:'high',
+      phases:[
+        {l:'Images',type:'img',s:'2026-05-04',e:'2026-05-26',c:'var(--purple)',tc:'var(--purple-text)',tutor:true,
+          tutorNote:'100 clinical photos needed from tutors by 26 May'},
+        {l:'Tagging',type:'tag',s:'2026-05-25',e:'2026-06-02',c:'var(--amber)',tc:'var(--amber-text)',tutor:true,
+          tutorNote:'Cannot begin tagging until images arrive from clinics'},
+        {l:'Canvas',type:'cnv',s:'2026-06-01',e:'2026-06-04',c:'var(--green)',tc:'var(--green-text)',tutor:false},
+        {l:'QA',type:null,s:'2026-06-04',e:'2026-06-09',c:'var(--blue)',tc:'var(--blue-text)',tutor:true,
+          tutorNote:'Tutor QA — runs in parallel'}
+      ]
+    },
+    {
+      id:'lc', name:'Lateral cephalogram', note:'Clinical photos (tutors)', risk:'high',
+      phases:[
+        {l:'Images',type:'img',s:'2026-05-04',e:'2026-05-28',c:'var(--purple)',tc:'var(--purple-text)',tutor:true,
+          tutorNote:'100 clinical LC images needed by 28 May — high risk'},
+        {l:'Tagging',type:'tag',s:'2026-05-27',e:'2026-06-04',c:'var(--amber)',tc:'var(--amber-text)',tutor:true,
+          tutorNote:'Cannot begin tagging until images arrive from clinics'},
+        {l:'Canvas',type:'cnv',s:'2026-06-03',e:'2026-06-09',c:'var(--green)',tc:'var(--green-text)',tutor:false},
+        {l:'QA',type:null,s:'2026-06-09',e:'2026-06-12',c:'var(--blue)',tc:'var(--blue-text)',tutor:true,
+          tutorNote:'Tutor QA — runs in parallel'}
+      ]
+    },
+    {
+      id:'opg', name:'OPG', note:'Clinical photos (tutors)', risk:'high',
+      phases:[
+        {l:'Images',type:'img',s:'2026-05-04',e:'2026-06-01',c:'var(--purple)',tc:'var(--purple-text)',tutor:true,
+          tutorNote:'100 clinical OPG images needed by 1 Jun — latest deadline'},
+        {l:'Tagging',type:'tag',s:'2026-06-01',e:'2026-06-08',c:'var(--amber)',tc:'var(--amber-text)',tutor:true,
+          tutorNote:'Cannot begin tagging until images arrive from clinics'},
+        {l:'Canvas',type:'cnv',s:'2026-06-05',e:'2026-06-12',c:'var(--green)',tc:'var(--green-text)',tutor:false},
+        {l:'QA',type:null,s:'2026-06-10',e:'2026-06-13',c:'var(--blue)',tc:'var(--blue-text)',tutor:true,
+          tutorNote:'Last QA phase — any delay eats into corrections buffer'}
+      ]
+    }
+  ];
+
+  // Default seed: OPG has 60 images per Paul's update
+  var seedData = {
+    frontal:  {img:0,  tag:0, cnv:0},
+    profile:  {img:0,  tag:0, cnv:0},
+    intraoral:{img:0,  tag:0, cnv:0},
+    lc:       {img:0,  tag:0, cnv:0},
+    opg:      {img:60, tag:0, cnv:0}
+  };
+  var progress = JSON.parse(JSON.stringify(seedData));
+
+  // ============================================================
+  // SHARED STORAGE
+  // ============================================================
+  var STORAGE_KEY = 'vpt_layer1_progress';
+  var hasStorage = typeof window !== 'undefined' && window.storage;
+  var syncDot = document.getElementById('sync-dot');
+  var syncStatus = document.getElementById('sync-status');
+
+  function setSyncStatus(state, msg){
+    syncDot.className = 'status-dot' + (state==='ok'?'':' '+state);
+    syncStatus.textContent = msg;
+  }
+
+  async function loadProgress(){
+    if(!hasStorage){
+      setSyncStatus('error', 'Shared storage unavailable — using defaults');
+      return;
+    }
+    try {
+      var result = await window.storage.get(STORAGE_KEY, true);
+      if(result && result.value){
+        var saved = JSON.parse(result.value);
+        // Merge saved into progress (keeps defaults for any missing keys)
+        Object.keys(progress).forEach(function(k){
+          if(saved[k]){
+            progress[k].img = Number(saved[k].img) || 0;
+            progress[k].tag = Number(saved[k].tag) || 0;
+            progress[k].cnv = Number(saved[k].cnv) || 0;
+          }
+        });
+        setSyncStatus('ok', 'Shared storage · loaded ' + new Date().toLocaleTimeString());
+      } else {
+        // First load — seed with default (OPG=60) and save
+        await saveProgress();
+        setSyncStatus('ok', 'Shared storage · initialised');
+      }
+    } catch(e){
+      // get throws on missing key — that's our first-load case
+      try {
+        await saveProgress();
+        setSyncStatus('ok', 'Shared storage · initialised');
+      } catch(e2){
+        setSyncStatus('error', 'Shared storage error · using defaults');
+      }
+    }
+  }
+
+  var saveTimer = null;
+  async function saveProgress(){
+    if(!hasStorage){ return; }
+    if(saveTimer) clearTimeout(saveTimer);
+    setSyncStatus('syncing', 'Saving…');
+    saveTimer = setTimeout(async function(){
+      try {
+        await window.storage.set(STORAGE_KEY, JSON.stringify(progress), true);
+        setSyncStatus('ok', 'Shared storage · saved ' + new Date().toLocaleTimeString());
+      } catch(e){
+        setSyncStatus('error', 'Save failed — value kept locally');
+      }
+    }, 250);
+  }
+
+  async function resetProgress(){
+    if(!confirm('Reset all progress numbers to zero (and OPG to 60)?')) return;
+    progress = JSON.parse(JSON.stringify(seedData));
+    await saveProgress();
+    renderTracker();
+    renderGantt();
+  }
+
+  // ============================================================
+  // RISK CALCULATION
+  // ============================================================
+  function expectedProgressForPhase(phase){
+    // % expected based on today's date relative to phase window
+    var ps = new Date(phase.s);
+    var pe = new Date(phase.e);
+    if(TODAY < ps) return 0;
+    if(TODAY >= pe) return 100;
+    var elapsed = daysBetween(ps, TODAY);
+    var total = daysBetween(ps, pe);
+    if(total <= 0) return 100;
+    return Math.min(100, (elapsed / total) * 100);
+  }
+
+  function phaseIsAtRisk(phase, actualPct){
+    var expected = expectedProgressForPhase(phase);
+    var pe = new Date(phase.e);
+    // Past end date and not complete
+    if(TODAY > pe && actualPct < 100) return true;
+    // More than 15% behind expected pace
+    if(expected > 0 && actualPct < expected - 15) return true;
+    return false;
+  }
+
+  function moduleOverallRisk(mod){
+    var phases = mod.phases;
+    for(var i = 0; i < phases.length; i++){
+      var ph = phases[i];
+      if(ph.type === null) continue;
+      var actual = progress[mod.id][ph.type] || 0;
+      if(phaseIsAtRisk(ph, actual)) return 'bad';
+    }
+    // Check if anything is behind expected (any margin)
+    for(var j = 0; j < phases.length; j++){
+      var ph2 = phases[j];
+      if(ph2.type === null) continue;
+      var actual2 = progress[mod.id][ph2.type] || 0;
+      var exp = expectedProgressForPhase(ph2);
+      if(exp > 0 && actual2 < exp - 5) return 'warn';
+    }
+    return 'ok';
+  }
+
+  // ============================================================
+  // TRACKER RENDERING
+  // ============================================================
+  function renderTracker(){
+    var grid = document.getElementById('tracker-grid');
+    grid.innerHTML = '';
+    modules.forEach(function(mod){
+      var risk = moduleOverallRisk(mod);
+      var card = document.createElement('div');
+      card.className = 'tracker-card risk-' + risk;
+
+      var statusText = risk==='bad' ? 'Behind schedule' : (risk==='warn' ? 'Slightly behind' : 'On track');
+
+      var html = '<div class="tc-name">' + mod.name + '</div>';
+      html += '<div class="tc-status ' + risk + '">' + statusText + '</div>';
+
+      ['img','tag','cnv'].forEach(function(t){
+        var labels = {img:'Images', tag:'Tagged', cnv:'Canvas'};
+        var v = progress[mod.id][t];
+        var pct = Math.min(100, Math.max(0, (v/100)*100));
+        // Find corresponding phase for risk colouring
+        var ph = mod.phases.find(function(p){ return p.type === t; });
+        var phRisk = ph ? phaseIsAtRisk(ph, v) : false;
+        html += '<div class="tc-row">';
+        html += '<span class="tc-label">' + labels[t] + '</span>';
+        html += '<input class="tc-input" type="number" min="0" max="100" value="' + v + '" data-mod="' + mod.id + '" data-type="' + t + '">';
+        html += '<span class="tc-of">/100</span>';
+        html += '<div class="tc-bar"><div class="tc-bar-fill ' + t + (phRisk ? ' risk-bad' : '') + '" style="width:' + pct + '%"></div></div>';
+        html += '<span class="tc-pct">' + Math.round(pct) + '%</span>';
+        html += '</div>';
+      });
+
+      card.innerHTML = html;
+      grid.appendChild(card);
+    });
+
+    // Wire up inputs
+    document.querySelectorAll('.tc-input').forEach(function(inp){
+      inp.addEventListener('input', function(){
+        var modId = this.dataset.mod;
+        var type = this.dataset.type;
+        var v = parseInt(this.value, 10);
+        if(isNaN(v)) v = 0;
+        v = Math.min(100, Math.max(0, v));
+        progress[modId][type] = v;
+        saveProgress();
+        // Light re-render: update bars + gantt without rebuilding entire tracker
+        renderTracker();
+        renderGantt();
+      });
+    });
+  }
+
+  // ============================================================
+  // GANTT RENDERING
+  // ============================================================
+  function renderGantt(){
+    var g = document.getElementById('gantt');
+    g.innerHTML = '';
+    var tip = document.getElementById('tip');
+
+    var mondays=[];
+    var dd=new Date(S);
+    while(dd<=E){ if(dd.getDay()===1) mondays.push(new Date(dd)); dd=new Date(dd.getTime()+864e5); }
+
+    // Header
+    var hr=document.createElement('div');
+    hr.className='gantt-header-row';
+    var hlc=document.createElement('div');
+    hlc.className='gantt-label-col';
+    hr.appendChild(hlc);
+    var htc=document.createElement('div');
+    htc.className='gantt-track-col';
+    mondays.forEach(function(m){
+      var el=document.createElement('div');
+      el.className='wk-label';
+      el.style.left=pct(off(m))+'%';
+      el.textContent=fmt(m);
+      htc.appendChild(el);
+    });
+    var ssl=document.createElement('div');
+    ssl.className='staff-start-label';
+    ssl.style.left=pct(off(STAFF_START))+'%';
+    ssl.textContent='Staff start';
+    htc.appendChild(ssl);
+    var dll=document.createElement('div');
+    dll.className='deadline-label';
+    dll.style.left=pct(off(DL))+'%';
+    dll.textContent='15 Jun';
+    htc.appendChild(dll);
+    if(off(TODAY) >= 0 && off(TODAY) <= T){
+      var tdl = document.createElement('div');
+      tdl.className = 'today-label';
+      tdl.style.left = pct(off(TODAY))+'%';
+      tdl.textContent = 'Today';
+      htc.appendChild(tdl);
+    }
+    hr.appendChild(htc);
+    g.appendChild(hr);
+
+    function addGrid(track){
+      mondays.forEach(function(m){
+        var l=document.createElement('div');
+        l.className='gridline';
+        l.style.left=pct(off(m))+'%';
+        track.appendChild(l);
+      });
+      hols.forEach(function(h){
+        var o=off(new Date(h[0],h[1],h[2]));
+        if(o>=0&&o<=T){
+          var l=document.createElement('div');
+          l.className='holiday-mark';
+          l.style.left=pct(o)+'%';
+          track.appendChild(l);
+        }
+      });
+      var ss=document.createElement('div');
+      ss.className='staff-start-mark';
+      ss.style.left=pct(off(STAFF_START))+'%';
+      track.appendChild(ss);
+      var dl=document.createElement('div');
+      dl.className='deadline-mark';
+      dl.style.left=pct(off(DL))+'%';
+      track.appendChild(dl);
+      if(off(TODAY) >= 0 && off(TODAY) <= T){
+        var tm = document.createElement('div');
+        tm.className = 'today-mark';
+        tm.style.left = pct(off(TODAY))+'%';
+        track.appendChild(tm);
+      }
+    }
+
+    // Staff prep header
+    var prepHeader = document.createElement('div');
+    prepHeader.className = 'mod-header';
+    prepHeader.innerHTML = '<span class="mod-name">Staff prep phase (Days 1–5)</span><span class="mod-note">Both contingency staff — 20–26 May</span><span class="mod-risk-tag tag-med">Staff-loaded</span>';
+    g.appendChild(prepHeader);
+
+    var prepPhases = [
+      {l:'AI image generation',s:'2026-05-20',e:'2026-05-26'},
+      {l:'Bank fixes (Dr Florence)',s:'2026-05-20',e:'2026-05-26'},
+      {l:'Sub-bank creation',s:'2026-05-20',e:'2026-05-26'}
+    ];
+    prepPhases.forEach(function(p){
+      var row = document.createElement('div');
+      row.className = 'gantt-row';
+      var rl = document.createElement('div');
+      rl.className = 'row-label';
+      rl.textContent = p.l;
+      row.appendChild(rl);
+      var rt = document.createElement('div');
+      rt.className = 'row-track';
+      var bar = document.createElement('div');
+      bar.className = 'bar';
+      var so = off(p.s), eo = off(p.e);
+      bar.style.left = pct(so)+'%';
+      bar.style.width = pct(eo-so+1)+'%';
+      bar.style.background = 'var(--teal)';
+      bar.style.color = 'var(--teal-text)';
+      bar.style.opacity = '0.85';
+      rt.appendChild(bar);
+      addGrid(rt);
+      row.appendChild(rt);
+      g.appendChild(row);
+    });
+
+    // Module rows
+    modules.forEach(function(mod){
+      var mh = document.createElement('div');
+      mh.className = 'mod-header';
+      var html = '<span class="mod-name">'+mod.name+'</span><span class="mod-note">'+mod.note+'</span>';
+      var modRisk = moduleOverallRisk(mod);
+      if(modRisk === 'bad') html += '<span class="mod-risk-tag tag-high">Behind schedule</span>';
+      else if(mod.risk==='high') html += '<span class="mod-risk-tag tag-high">Tutor-dependent</span>';
+      else if(mod.risk==='med') html += '<span class="mod-risk-tag tag-med">Moderate</span>';
+      else html += '<span class="mod-risk-tag tag-low">Low risk</span>';
+      mh.innerHTML = html;
+      g.appendChild(mh);
+
+      mod.phases.forEach(function(p){
+        var row = document.createElement('div');
+        row.className = 'gantt-row';
+        var rl = document.createElement('div');
+        rl.className = 'row-label';
+        rl.textContent = p.l;
+        if(p.tutor) rl.style.color = 'var(--red)';
+        row.appendChild(rl);
+
+        var rt = document.createElement('div');
+        rt.className = 'row-track';
+
+        var actual = p.type ? progress[mod.id][p.type] : null;
+        var atRisk = p.type ? phaseIsAtRisk(p, actual) : false;
+
+        var bar = document.createElement('div');
+        bar.className = 'bar' + (p.tutor ? ' tutor-critical' : '') + (atRisk ? ' at-risk' : '');
+        var so = off(p.s), eo = off(p.e);
+        bar.style.left = pct(so)+'%';
+        bar.style.width = pct(eo-so+1)+'%';
+        bar.style.background = p.c;
+        bar.style.color = p.tc;
+        bar.style.opacity = '0.85';
+
+        // Progress overlay (filled portion shows actual progress %)
+        if(p.type && actual > 0){
+          var overlay = document.createElement('div');
+          overlay.className = 'bar-progress-overlay';
+          overlay.style.width = actual + '%';
+          bar.appendChild(overlay);
+        }
+
+        // Tooltip
+        var tipHTML = '<strong>'+mod.name+' — '+p.l+'</strong><br>'+fmt(p.s)+' – '+fmt(p.e);
+        if(p.type){
+          var exp = expectedProgressForPhase(p);
+          tipHTML += '<div class="tip-progress">Progress: <strong>'+actual+'/100</strong> ('+Math.round(actual)+'%) · Expected by today: '+Math.round(exp)+'%</div>';
+        }
+        if(atRisk) tipHTML += '<div class="tip-risk">⚠ Behind expected pace</div>';
+        else if(p.tutorNote) tipHTML += '<div class="tip-risk">' + (p.tutor ? '⚠ ' : '') + p.tutorNote+'</div>';
+
+        bar.addEventListener('mouseenter', function(){
+          tip.innerHTML = tipHTML;
+          tip.style.opacity = '1';
+        });
+        bar.addEventListener('mousemove', function(ev){
+          tip.style.left = (ev.clientX+12)+'px';
+          tip.style.top = (ev.clientY-10)+'px';
+        });
+        bar.addEventListener('mouseleave', function(){ tip.style.opacity='0'; });
+
+        rt.appendChild(bar);
+        addGrid(rt);
+        row.appendChild(rt);
+        g.appendChild(row);
+      });
+    });
+
+    // Corrections buffer
+    var bufHeader = document.createElement('div');
+    bufHeader.className = 'mod-header';
+    bufHeader.innerHTML = '<span class="mod-name">Corrections buffer</span><span class="mod-note">~2 working days</span>';
+    g.appendChild(bufHeader);
+
+    var bufRow = document.createElement('div');
+    bufRow.className = 'gantt-row';
+    var bufLabel = document.createElement('div');
+    bufLabel.className = 'row-label';
+    bufLabel.textContent = 'Fixes';
+    bufRow.appendChild(bufLabel);
+    var bufTrack = document.createElement('div');
+    bufTrack.className = 'row-track';
+    var bufBar = document.createElement('div');
+    bufBar.className = 'bar';
+    var bso = off('2026-06-13'), beo = off('2026-06-15');
+    bufBar.style.left = pct(bso)+'%';
+    bufBar.style.width = pct(beo-bso+1)+'%';
+    bufBar.style.background = 'var(--warn-bg)';
+    bufBar.style.color = 'var(--warn-text)';
+    bufBar.style.border = '0.5px solid var(--warn-border)';
+    bufBar.style.opacity = '0.85';
+    bufBar.textContent = '13–15 Jun';
+    bufTrack.appendChild(bufBar);
+    addGrid(bufTrack);
+    bufRow.appendChild(bufTrack);
+    g.appendChild(bufRow);
+  }
+
+  // ============================================================
+  // INIT
+  // ============================================================
+  document.getElementById('reset-btn').addEventListener('click', resetProgress);
+
+  (async function init(){
+    await loadProgress();
+    renderTracker();
+    renderGantt();
+  })();
+})();
+</script>
+</body>
+</html>
